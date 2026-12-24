@@ -1,0 +1,7 @@
+<resources>
+    <style name="Theme.SpellingPractice" parent="android:Theme.Material.Light.NoActionBar">
+        <item name="android:windowBackground">@color/paper</item>
+    </style>
+    <color name="paper">#F4F6F1</color>
+    <color name="board">#1F5B4C</color>
+</resources>

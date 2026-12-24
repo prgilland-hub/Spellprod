@@ -1,0 +1,6 @@
+<data-extraction-rules>
+    <cloud-backup>
+        <exclude domain="root" />
+        <exclude domain="file" />
+    </cloud-backup>
+</data-extraction-rules>
