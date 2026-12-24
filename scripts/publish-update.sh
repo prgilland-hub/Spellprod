@@ -16,7 +16,7 @@ name=$(property app.versionName)
 [ -f keystore.properties ] || { echo "keystore.properties is missing, so the app can't be signed" >&2; exit 1; }
 [ -z "$(git status --porcelain)" ] || { echo "Commit your changes first" >&2; exit 1; }
 
-./gradlew :core:test :app:testDirectReleaseUnitTest :app:assembleDirectRelease
+./gradlew :core:test :app:testDirectDebugUnitTest :app:assembleDirectRelease
 
 folder=$(mktemp -d)
 trap 'rm -rf "$folder"' EXIT
