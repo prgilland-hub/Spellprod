@@ -10,7 +10,6 @@ import androidx.compose.ui.test.onAllNodesWithText
 import androidx.compose.ui.test.onNodeWithContentDescription
 import androidx.compose.ui.test.onNodeWithText
 import androidx.compose.ui.test.performClick
-import androidx.compose.ui.test.performScrollTo
 import androidx.compose.ui.test.performTextInput
 import androidx.lifecycle.ViewModelProvider
 import com.spellingpractice.core.AppData
@@ -63,7 +62,7 @@ class AppFlowTest {
     @Test fun `a parent can add a child and a typed list`() {
         compose.onNodeWithText("Add a child").performClick()
         compose.onNodeWithText("Name").performTextInput("Sam")
-        compose.onNodeWithText("Save").performScrollTo().performClick()
+        compose.onNodeWithText("Save").performClick()
         compose.onNodeWithText("Add a word list").performClick()
         compose.onNodeWithText("Save").assertIsNotEnabled()
         compose.onNodeWithText("Type a word").performClick()

@@ -133,7 +133,16 @@ fun ChildSettingsScreen(
     var keyboard by rememberSaveable { mutableStateOf(child?.keyboard ?: KeyboardChoice.LARGE_LETTERS) }
     var confirmDelete by remember { mutableStateOf(false) }
 
-    Page(if (child == null) "Add a child" else "Settings for ${child.name}", onBack) {
+    Page(if (child == null) "Add a child" else "Settings for ${child.name}", onBack, actions = {
+        // Up here so the keyboard can't cover it.
+        Button(
+            onClick = {
+                val base = child ?: Child(newId(), "", color = nextColor)
+                onSave(base.copy(name = name.trim(), startLevel = startLevel, keyboard = keyboard))
+            },
+            enabled = name.isNotBlank(),
+        ) { Text("Save") }
+    }) {
         OutlinedTextField(
             value = name,
             onValueChange = { name = it.take(30) },
@@ -152,18 +161,9 @@ fun ChildSettingsScreen(
                 KeyboardChoice.DEVICE -> "The tablet's own keyboard, without suggestions"
             }
         }) { keyboard = it }
-        Row(horizontalArrangement = Arrangement.spacedBy(16.dp)) {
-            Button(
-                onClick = {
-                    val base = child ?: Child(newId(), "", color = nextColor)
-                    onSave(base.copy(name = name.trim(), startLevel = startLevel, keyboard = keyboard))
-                },
-                enabled = name.isNotBlank(),
-            ) { Text("Save") }
-            if (child != null) {
-                TextButton(onClick = { confirmDelete = true }) {
-                    Text("Delete ${child.name}", color = MaterialTheme.colorScheme.error)
-                }
+        if (child != null) {
+            TextButton(onClick = { confirmDelete = true }) {
+                Text("Delete ${child.name}", color = MaterialTheme.colorScheme.error)
             }
         }
     }

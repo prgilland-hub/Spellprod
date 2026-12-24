@@ -21,6 +21,7 @@ Everything stays on the device. The app has no network permission.
 You need JDK 17 or later and the Android SDK.
 
     ./gradlew :core:test :app:testDebugUnitTest
+    ./gradlew :app:connectedDebugAndroidTest   # photo reading, needs a device or emulator
     ./gradlew :app:assembleRelease
 
 A release build is signed only if `keystore.properties` exists in the top folder, with `storeFile`, `storePassword`, `keyAlias` and `keyPassword`. Android only installs an update over the existing app if both are signed with the same key, so keep that key safe and out of this repository.
