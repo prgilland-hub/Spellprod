@@ -26,13 +26,21 @@ import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
+import com.spellingpractice.app.AppUpdater
 import com.spellingpractice.app.R
 import com.spellingpractice.core.AppData
 import com.spellingpractice.core.Child
 
 @OptIn(ExperimentalLayoutApi::class)
 @Composable
-fun HomeScreen(data: AppData, onChild: (String) -> Unit, onGrownUps: () -> Unit, onAddChild: () -> Unit) {
+fun HomeScreen(
+    data: AppData,
+    today: Long,
+    updater: AppUpdater?,
+    onChild: (String) -> Unit,
+    onGrownUps: () -> Unit,
+    onAddChild: () -> Unit,
+) {
     if (data.children.isEmpty()) {
         Page("Spelling Practice", onBack = null) {
             Text("Set up your first speller", style = MaterialTheme.typography.headlineMedium)
@@ -41,6 +49,7 @@ fun HomeScreen(data: AppData, onChild: (String) -> Unit, onGrownUps: () -> Unit,
                 style = MaterialTheme.typography.bodyLarge,
             )
             Button(onClick = onAddChild) { Text("Add a child") }
+            UpdateReadyCard(updater)
         }
         return
     }
@@ -57,11 +66,15 @@ fun HomeScreen(data: AppData, onChild: (String) -> Unit, onGrownUps: () -> Unit,
                 ) {
                     Column(Modifier.padding(20.dp), verticalArrangement = Arrangement.SpaceBetween) {
                         Text(child.name, fontSize = 32.sp, fontWeight = FontWeight.Bold, maxLines = 2, overflow = TextOverflow.Ellipsis)
-                        StarCount(child.stars, Color.White)
+                        Column(verticalArrangement = Arrangement.spacedBy(6.dp)) {
+                            StreakCount(child.streak, today, Color.White)
+                            StarCount(child.stars, Color.White)
+                        }
                     }
                 }
             }
         }
+        UpdateReadyCard(updater)
     }
 }
 
@@ -76,13 +89,13 @@ fun StarCount(stars: Int, color: Color) {
 @Composable
 fun StarIcon(modifier: Modifier = Modifier) {
     // A dark disc keeps the yellow visible on light and colored backgrounds.
-    Surface(color = BoardShade, contentColor = StarYellow, shape = RoundedCornerShape(50), modifier = modifier) {
+    Surface(color = LocalLook.current.badge, contentColor = StarYellow, shape = RoundedCornerShape(50), modifier = modifier) {
         AppIcon(R.drawable.ic_star, null, Modifier.padding(4.dp).size(20.dp))
     }
 }
 
 @Composable
-fun ChildHomeScreen(data: AppData, child: Child, onBack: () -> Unit, onPractice: (String) -> Unit) {
+fun ChildHomeScreen(data: AppData, child: Child, today: Long, onBack: () -> Unit, onPractice: (String) -> Unit) {
     val lists = data.listsFor(child.id)
     Page("Hi, ${child.name}!", onBack, actions = {
         StarCount(child.stars, MaterialTheme.colorScheme.onBackground)
@@ -90,6 +103,7 @@ fun ChildHomeScreen(data: AppData, child: Child, onBack: () -> Unit, onPractice:
         if (lists.isEmpty()) {
             Text("No words yet. Ask a grown-up to add your word list.", style = MaterialTheme.typography.titleLarge)
         }
+        if (lists.isNotEmpty()) StreakCard(child.streak, today)
         for (list in lists) {
             val mastered = data.masteredCount(list)
             Card(Modifier.fillMaxWidth()) {

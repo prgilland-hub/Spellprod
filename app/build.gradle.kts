@@ -21,10 +21,24 @@ android {
         applicationId = "com.spellingpractice.app"
         minSdk = 26
         targetSdk = 37
-        versionCode = 1
-        versionName = "0.1"
+        versionCode = providers.gradleProperty("app.versionCode").get().toInt()
+        versionName = providers.gradleProperty("app.versionName").get()
         testInstrumentationRunner = "androidx.test.runner.AndroidJUnitRunner"
     }
+
+    // Both have the same application id, so a Play Store release can take over from a direct install.
+    flavorDimensions += "store"
+    productFlavors {
+        create("direct") {
+            dimension = "store"
+            buildConfigField("String", "UPDATE_URL", "\"${providers.gradleProperty("app.updateUrl").get()}\"")
+        }
+        // Google Play updates its own apps and doesn't allow an app to update itself.
+        create("play") { dimension = "store" }
+    }
+
+    // Tablets and phones are ARM. The other processor types are only for emulators.
+    buildTypes.getByName("release") { ndk { abiFilters += listOf("arm64-v8a", "armeabi-v7a") } }
 
     if (!signing.isEmpty) {
         signingConfigs.create("release") {
@@ -41,7 +55,10 @@ android {
         targetCompatibility = JavaVersion.VERSION_17
     }
 
-    buildFeatures { compose = true }
+    buildFeatures {
+        compose = true
+        buildConfig = true
+    }
 
     testOptions { unitTests.isIncludeAndroidResources = true }
 }

@@ -84,6 +84,12 @@ fun PracticeScreen(viewModel: AppViewModel, child: Child, list: WordList, onBack
     val word = remember(round, answered) { round.current }
 
     DisposableEffect(Unit) { onDispose { viewModel.speaker.stop() } }
+    LaunchedEffect(round, word == null) {
+        if (word == null) {
+            viewModel.finishRound(child.id)
+            if (viewModel.data.sounds) viewModel.sounds.applause()
+        }
+    }
 
     Column(Modifier.fillMaxSize().safeDrawingPadding().imePadding()) {
         TopBar(list.name, onBack) {
@@ -98,6 +104,7 @@ fun PracticeScreen(viewModel: AppViewModel, child: Child, list: WordList, onBack
                 stars = child.stars - starsBefore,
                 mastered = (viewModel.data.masteredCount(list) - masteredBefore).coerceAtLeast(0),
                 allMastered = viewModel.data.masteredCount(list) == list.words.size,
+                streak = child.streak.current(viewModel.today),
                 onAgain = { roundNumber++ },
                 onDone = onBack,
             )
@@ -145,7 +152,7 @@ private fun Question(viewModel: AppViewModel, child: Child, word: Word, extraKey
         if (level == wordLevel || !correct) {
             viewModel.update { it.recordAnswer(child, word, answer, correct, System.currentTimeMillis()) }
         }
-        if (!correct) speaker.say(word.copy(sentence = ""))
+        if (!correct) speaker.say(word.copy(sentence = "")) else if (viewModel.data.sounds) viewModel.sounds.chime()
     }
 
     fun submit() {
@@ -235,7 +242,7 @@ private fun Question(viewModel: AppViewModel, child: Child, word: Word, extraKey
 
 @Composable
 private fun BoardPanel(level: Level, onSay: () -> Unit, canSay: Boolean, word: @Composable () -> Unit) {
-    Surface(color = Board, contentColor = Chalk, shape = RoundedCornerShape(20.dp), modifier = Modifier.fillMaxWidth()) {
+    Surface(color = LocalLook.current.board, contentColor = Chalk, shape = RoundedCornerShape(20.dp), modifier = Modifier.fillMaxWidth()) {
         Column(
             Modifier.padding(horizontal = 20.dp, vertical = 16.dp),
             horizontalAlignment = Alignment.CenterHorizontally,
@@ -244,14 +251,14 @@ private fun BoardPanel(level: Level, onSay: () -> Unit, canSay: Boolean, word: @
             Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
                 Text(
                     "Level ${level.ordinal + 1} of ${Level.entries.size}",
-                    color = ChalkFaint,
+                    color = LocalLook.current.chalkFaint,
                     style = MaterialTheme.typography.titleMedium,
                     modifier = Modifier.weight(1f),
                 )
                 Button(
                     onClick = onSay,
                     enabled = canSay,
-                    colors = ButtonDefaults.buttonColors(containerColor = Chalk, contentColor = Board),
+                    colors = ButtonDefaults.buttonColors(containerColor = Chalk, contentColor = LocalLook.current.board),
                     modifier = Modifier.heightIn(min = 52.dp),
                 ) {
                     AppIcon(R.drawable.ic_volume, null)
@@ -303,8 +310,8 @@ private fun BlankedWord(word: String, blanks: List<Int>, typed: String) {
             else -> Letter(
                 typed.getOrNull(blank)?.toString() ?: " ",
                 width,
-                color = StarYellow,
-                underline = if (blank == typed.length) StarYellow else ChalkFaint,
+                color = if (LocalLook.current.rainbow) rainbowLetter(index / word.length.toFloat()) else StarYellow,
+                underline = if (blank == typed.length) StarYellow else LocalLook.current.chalkFaint,
             )
         }
     }
@@ -313,7 +320,7 @@ private fun BlankedWord(word: String, blanks: List<Int>, typed: String) {
 @Composable
 private fun TypedLetters(typed: String) {
     if (typed.isEmpty()) {
-        Text("Listen, then spell the word", color = ChalkFaint, fontSize = 24.sp)
+        Text("Listen, then spell the word", color = LocalLook.current.chalkFaint, fontSize = 24.sp)
         return
     }
     LetterRow(typed.length + 1, typed) { index, width ->
@@ -325,7 +332,13 @@ private fun TypedLetters(typed: String) {
 private fun CorrectWord(word: String, missed: Set<Int>) {
     LetterRow(word.length, word) { index, width ->
         val wrong = index in missed
-        Letter(word[index].toString(), width, color = if (wrong) Correction else Chalk, underline = Correction.takeIf { wrong })
+        val color = when {
+            wrong -> Correction
+            // A word spelled right turns into a rainbow.
+            missed.isEmpty() && LocalLook.current.rainbow -> rainbowLetter(index / word.length.toFloat())
+            else -> Chalk
+        }
+        Letter(word[index].toString(), width, color = color, underline = Correction.takeIf { wrong })
     }
 }
 
@@ -367,7 +380,7 @@ private fun LetterKeys(extraKeys: List<Char>, onKey: (Char) -> Unit, onBackspace
         Column(horizontalAlignment = Alignment.CenterHorizontally, verticalArrangement = Arrangement.spacedBy(8.dp)) {
             KeyRows.forEachIndexed { index, row ->
                 Row {
-                    for (c in row) Key(keyWidth, onClick = { onKey(c) }) { Text(c.toString(), fontSize = 28.sp) }
+                    row.forEachIndexed { i, c -> Key(keyWidth, onClick = { onKey(c) }, color = keyColor(i / 9f)) { Text(c.toString(), fontSize = 28.sp) } }
                     if (index == KeyRows.lastIndex) {
                         Key(keyWidth * 1.5f, onBackspace) { AppIcon(R.drawable.ic_backspace, "Delete letter") }
                     }
@@ -388,11 +401,14 @@ private fun LetterKeys(extraKeys: List<Char>, onKey: (Char) -> Unit, onBackspace
 }
 
 @Composable
-private fun Key(width: Dp, onClick: () -> Unit, content: @Composable () -> Unit) {
+private fun keyColor(position: Float): Color = if (LocalLook.current.rainbow) rainbowKey(position) else Color.White
+
+@Composable
+private fun Key(width: Dp, onClick: () -> Unit, color: Color = Color.White, content: @Composable () -> Unit) {
     Surface(
         onClick = onClick,
         shape = RoundedCornerShape(12.dp),
-        color = Color.White,
+        color = color,
         border = BorderStroke(1.dp, MaterialTheme.colorScheme.surfaceVariant),
         shadowElevation = 1.dp,
         modifier = Modifier.width(width).height(60.dp).padding(horizontal = 3.dp),
@@ -402,7 +418,14 @@ private fun Key(width: Dp, onClick: () -> Unit, content: @Composable () -> Unit)
 }
 
 @Composable
-private fun RoundSummary(stars: Int, mastered: Int, allMastered: Boolean, onAgain: () -> Unit, onDone: () -> Unit) {
+private fun RoundSummary(
+    stars: Int,
+    mastered: Int,
+    allMastered: Boolean,
+    streak: Int,
+    onAgain: () -> Unit,
+    onDone: () -> Unit,
+) {
     Column(
         Modifier.fillMaxSize().verticalScroll(rememberScrollState()).padding(24.dp),
         horizontalAlignment = Alignment.CenterHorizontally,
@@ -426,6 +449,15 @@ private fun RoundSummary(stars: Int, mastered: Int, allMastered: Boolean, onAgai
                 if (mastered == 1) "You mastered 1 new word." else "You mastered $mastered new words.",
                 style = MaterialTheme.typography.titleLarge,
             )
+        }
+        if (streak > 0) {
+            Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(10.dp)) {
+                FlameIcon(lit = true)
+                Text(
+                    if (streak == 1) "Day 1 of your streak. Come back tomorrow!" else "$streak-day streak. Come back tomorrow!",
+                    style = MaterialTheme.typography.titleLarge,
+                )
+            }
         }
         Row(horizontalArrangement = Arrangement.spacedBy(16.dp)) {
             OutlinedButton(onClick = onDone, modifier = Modifier.height(60.dp)) { Text("Finish", fontSize = 20.sp) }

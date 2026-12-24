@@ -1,11 +1,13 @@
 package com.spellingpractice.app.ui
 
 import androidx.activity.compose.BackHandler
+import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Surface
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
+import androidx.compose.runtime.SideEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.saveable.Saver
@@ -13,7 +15,10 @@ import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.saveable.rememberSaveableStateHolder
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.platform.LocalContext
+import androidx.compose.ui.unit.dp
 import com.spellingpractice.app.AppViewModel
+import com.spellingpractice.app.SpellingApplication
 import kotlinx.serialization.KSerializer
 import kotlinx.serialization.Serializable
 import kotlinx.serialization.builtins.ListSerializer
@@ -50,24 +55,40 @@ fun SpellingApp(viewModel: AppViewModel) {
 
     BackHandler(enabled = stack.size > 1) { back() }
 
+    SideEffect { viewModel.atHome = stack.size == 1 }
+    val updater = (LocalContext.current.applicationContext as SpellingApplication).updater
+
+    val rainbow = LocalLook.current.rainbow
+    val decoration = when {
+        !rainbow -> Modifier
+        stack.size == 1 -> Modifier.rainbowStripe(8.dp).rainbowArc()
+        else -> Modifier.rainbowStripe(8.dp)
+    }
     Surface(Modifier.fillMaxSize(), color = MaterialTheme.colorScheme.background) {
+        Box(Modifier.fillMaxSize().then(decoration))
         val data = viewModel.data
         saved.SaveableStateProvider(stack.lastIndex) {
             when (val screen = stack.last()) {
                 Screen.Home -> HomeScreen(
                     data,
+                    viewModel.today,
+                    updater,
                     onChild = { open(Screen.ChildHome(it)) },
                     onGrownUps = { open(Screen.GrownUps) },
                     onAddChild = { open(Screen.ChildSettings(null)) },
                 )
                 is Screen.ChildHome -> data.child(screen.childId)?.let { child ->
-                    ChildHomeScreen(data, child, onBack = { back() }, onPractice = { open(Screen.Practice(it)) })
+                    ChildHomeScreen(data, child, viewModel.today, onBack = { back() }, onPractice = { open(Screen.Practice(it)) })
                 } ?: GoBack { back() }
                 is Screen.Practice -> data.list(screen.listId)?.let { list ->
                     data.child(list.childId)?.let { child -> PracticeScreen(viewModel, child, list, onBack = { back() }) }
                 } ?: GoBack { back() }
                 Screen.GrownUps -> GrownUpsScreen(
                     data,
+                    updater,
+                    onTheme = { theme -> viewModel.update { it.copy(theme = theme) } },
+                    onSounds = { on -> viewModel.update { it.copy(sounds = on) } },
+                    onReminder = viewModel::setReminder,
                     onBack = { back() },
                     onChild = { open(Screen.ChildOverview(it)) },
                     onAddChild = { open(Screen.ChildSettings(null)) },

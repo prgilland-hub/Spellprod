@@ -14,11 +14,21 @@ class MainActivity : ComponentActivity() {
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
         enableEdgeToEdge()
-        setContent { SpellingTheme { SpellingApp(viewModel) } }
+        setContent { SpellingTheme(viewModel.data.theme) { SpellingApp(viewModel) } }
+    }
+
+    private val updater get() = (application as SpellingApplication).updater
+
+    override fun onStart() {
+        super.onStart()
+        viewModel.refreshToday()
+        updater?.check()
     }
 
     override fun onStop() {
         super.onStop()
+        // Only from the home screen: installing closes the app, which elsewhere could lose unsaved words.
+        if (viewModel.atHome && !isChangingConfigurations) updater?.installInBackground()
         viewModel.speaker.stop()
     }
 }

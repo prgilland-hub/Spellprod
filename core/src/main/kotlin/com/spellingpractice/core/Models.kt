@@ -58,7 +58,11 @@ data class Child(
     val startLevel: Level = Level.ONE_MISSING,
     val keyboard: KeyboardChoice = KeyboardChoice.LARGE_LETTERS,
     val stars: Int = 0,
+    val streak: Streak = Streak(),
 )
+
+@Serializable
+enum class Theme { RAINBOW, CLASSIC }
 
 @Serializable
 data class AppData(
@@ -66,6 +70,9 @@ data class AppData(
     val lists: List<WordList> = emptyList(),
     /** Keyed by word id. */
     val progress: Map<String, Progress> = emptyMap(),
+    val theme: Theme = Theme.RAINBOW,
+    val sounds: Boolean = true,
+    val reminder: Reminder = Reminder(),
 ) {
     fun child(id: String): Child? = children.find { it.id == id }
 
@@ -129,6 +136,9 @@ data class AppData(
             },
         )
     }
+
+    fun finishRound(childId: String, today: Long): AppData =
+        copy(children = children.map { if (it.id == childId) it.copy(streak = it.streak.afterPractice(today)) else it })
 
     private fun withoutOrphanProgress(): AppData {
         val ids = lists.flatMapTo(HashSet()) { list -> list.words.map { it.id } }

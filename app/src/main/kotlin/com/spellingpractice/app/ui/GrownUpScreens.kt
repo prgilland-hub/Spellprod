@@ -32,10 +32,13 @@ import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.input.KeyboardCapitalization
 import androidx.compose.ui.unit.dp
+import com.spellingpractice.app.AppUpdater
 import com.spellingpractice.core.AppData
 import com.spellingpractice.core.Child
 import com.spellingpractice.core.KeyboardChoice
 import com.spellingpractice.core.Level
+import com.spellingpractice.core.Reminder
+import com.spellingpractice.core.Theme
 import com.spellingpractice.core.newId
 
 @Composable
@@ -44,7 +47,16 @@ private fun SectionTitle(text: String) {
 }
 
 @Composable
-fun GrownUpsScreen(data: AppData, onBack: () -> Unit, onChild: (String) -> Unit, onAddChild: () -> Unit) {
+fun GrownUpsScreen(
+    data: AppData,
+    updater: AppUpdater?,
+    onTheme: (Theme) -> Unit,
+    onSounds: (Boolean) -> Unit,
+    onReminder: (Reminder) -> Unit,
+    onBack: () -> Unit,
+    onChild: (String) -> Unit,
+    onAddChild: () -> Unit,
+) {
     Page("Grown-ups", onBack) {
         Text("Choose a child to add word lists or see which words they miss.", style = MaterialTheme.typography.bodyLarge)
         for (child in data.children) {
@@ -62,6 +74,17 @@ fun GrownUpsScreen(data: AppData, onBack: () -> Unit, onChild: (String) -> Unit,
             }
         }
         OutlinedButton(onClick = onAddChild) { Text("Add a child") }
+        SectionTitle("Theme")
+        Choices(Theme.entries, data.theme, {
+            when (it) {
+                Theme.RAINBOW -> "Rainbow"
+                Theme.CLASSIC -> "Classic green"
+            }
+        }, onTheme)
+        SectionTitle("Sounds and reminders")
+        SoundAndReminderSettings(data.sounds, data.reminder, onSounds, onReminder)
+        SectionTitle("App version")
+        VersionAndUpdates(updater)
     }
 }
 

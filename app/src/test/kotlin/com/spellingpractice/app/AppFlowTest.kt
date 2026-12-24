@@ -16,6 +16,7 @@ import com.spellingpractice.core.AppData
 import com.spellingpractice.core.Child
 import com.spellingpractice.core.KeyboardChoice
 import com.spellingpractice.core.Level
+import com.spellingpractice.core.Reminder
 import com.spellingpractice.core.Word
 import com.spellingpractice.core.WordList
 import org.junit.Assert.assertEquals
@@ -31,8 +32,13 @@ import org.robolectric.annotation.Config
 import org.robolectric.annotation.GraphicsMode
 import org.robolectric.shadows.ShadowTextToSpeech
 
+/** Keeps the tests from looking for real updates online. */
+class OfflineApplication : SpellingApplication() {
+    override val updater: AppUpdater? = null
+}
+
 @RunWith(RobolectricTestRunner::class)
-@Config(sdk = [36], qualifiers = "w1280dp-h800dp-land-mdpi")
+@Config(sdk = [36], application = OfflineApplication::class, qualifiers = "w1280dp-h800dp-land-mdpi")
 @GraphicsMode(GraphicsMode.Mode.NATIVE)
 class AppFlowTest {
     @get:Rule val compose = createAndroidComposeRule<MainActivity>()
@@ -105,6 +111,35 @@ class AppFlowTest {
         compose.onNodeWithText("Look at how it's spelled. You'll see it again soon.").assertIsDisplayed()
         assertEquals(1, viewModel.data.progress["w"]!!.misses)
         assertEquals(null, viewModel.data.progress["w"]!!.lastWrongAnswer)
+    }
+
+    @Test fun `finishing a round starts the streak`() {
+        startVoice()
+        setUp(Level.AUDIO_ONLY, word = "to")
+        repeat(2) {
+            tapKeys("to")
+            compose.onNodeWithText("Check").performClick()
+            compose.mainClock.advanceTimeBy(2000)
+        }
+        compose.onNodeWithText("Day 1 of your streak. Come back tomorrow!").assertIsDisplayed()
+        assertEquals(1, viewModel.data.child("c")!!.streak.days)
+    }
+
+    @Test fun `the reminder is shown only while someone still has to practice`() {
+        val app = compose.activity.application
+        val notifications = shadowOf(app.getSystemService(android.app.NotificationManager::class.java))
+        shadowOf(app).grantPermissions(android.Manifest.permission.POST_NOTIFICATIONS)
+        val file = com.spellingpractice.core.DataFile((app as SpellingApplication).dataFile)
+        val remind = { ReminderReceiver().onReceive(app, android.content.Intent("com.spellingpractice.app.REMIND")) }
+        val data = AppData(reminder = Reminder(enabled = true)).saveChild(Child("c", "Sam"))
+            .saveList(WordList("l", "c", "Week 1", 1, listOf(Word("w", "cat"))))
+
+        file.save(data.finishRound("c", java.time.LocalDate.now().toEpochDay()))
+        remind()
+        assertEquals(0, notifications.size())
+        file.save(data)
+        remind()
+        assertEquals(1, notifications.size())
     }
 
     @Test fun `the tablet keyboard can be used instead`() {
